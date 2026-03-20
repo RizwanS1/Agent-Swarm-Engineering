@@ -29,6 +29,7 @@ import type {
   StartSessionRequest,
   SuccessResponse,
   UpdateAgentRequest,
+  WorkspaceFile,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -948,6 +949,193 @@ export const useStartSession = <
 > => {
   return useMutation(getStartSessionMutationOptions(options));
 };
+
+/**
+ * @summary List all workspace files for a session
+ */
+export const getListSessionFilesUrl = (sessionId: string) => {
+  return `/api/sessions/${sessionId}/files`;
+};
+
+export const listSessionFiles = async (
+  sessionId: string,
+  options?: RequestInit,
+): Promise<WorkspaceFile[]> => {
+  return customFetch<WorkspaceFile[]>(getListSessionFilesUrl(sessionId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListSessionFilesQueryKey = (sessionId: string) => {
+  return [`/api/sessions/${sessionId}/files`] as const;
+};
+
+export const getListSessionFilesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSessionFiles>>,
+  TError = ErrorType<unknown>,
+>(
+  sessionId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listSessionFiles>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListSessionFilesQueryKey(sessionId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listSessionFiles>>
+  > = ({ signal }) =>
+    listSessionFiles(sessionId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!sessionId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSessionFiles>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListSessionFilesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSessionFiles>>
+>;
+export type ListSessionFilesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all workspace files for a session
+ */
+
+export function useListSessionFiles<
+  TData = Awaited<ReturnType<typeof listSessionFiles>>,
+  TError = ErrorType<unknown>,
+>(
+  sessionId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listSessionFiles>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSessionFilesQueryOptions(sessionId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get a specific workspace file
+ */
+export const getGetSessionFileUrl = (sessionId: string, fileId: string) => {
+  return `/api/sessions/${sessionId}/files/${fileId}`;
+};
+
+export const getSessionFile = async (
+  sessionId: string,
+  fileId: string,
+  options?: RequestInit,
+): Promise<WorkspaceFile> => {
+  return customFetch<WorkspaceFile>(getGetSessionFileUrl(sessionId, fileId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSessionFileQueryKey = (
+  sessionId: string,
+  fileId: string,
+) => {
+  return [`/api/sessions/${sessionId}/files/${fileId}`] as const;
+};
+
+export const getGetSessionFileQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSessionFile>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  sessionId: string,
+  fileId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSessionFile>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetSessionFileQueryKey(sessionId, fileId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSessionFile>>> = ({
+    signal,
+  }) => getSessionFile(sessionId, fileId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!(sessionId && fileId),
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSessionFile>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSessionFileQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSessionFile>>
+>;
+export type GetSessionFileQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a specific workspace file
+ */
+
+export function useGetSessionFile<
+  TData = Awaited<ReturnType<typeof getSessionFile>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  sessionId: string,
+  fileId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSessionFile>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSessionFileQueryOptions(
+    sessionId,
+    fileId,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get all messages for a session

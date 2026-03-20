@@ -43,6 +43,8 @@ export default function Team() {
     }
   });
 
+  const provider = form.watch("provider");
+
   const openCreate = () => {
     setEditingId(null);
     form.reset({ color: "#06b6d4", avatar: "🤖", model: "gpt-4o", provider: "OpenAI", name: "", role: "", roleDescription: "", systemPrompt: "", apiKey: "" });
@@ -232,11 +234,17 @@ export default function Team() {
                           <option value="OpenAI">OpenAI</option>
                           <option value="Anthropic">Anthropic</option>
                           <option value="Google">Google</option>
+                          <option value="OpenRouter">OpenRouter</option>
                         </select>
                       </div>
                       <div className="space-y-2">
                         <label className="text-sm font-medium text-white/80">Model ID</label>
-                        <input {...form.register("model")} className="w-full bg-black/20 border border-border rounded-lg px-4 py-2.5 text-sm font-mono focus:border-primary outline-none" placeholder="e.g. gpt-4o" />
+                        <input {...form.register("model")} className="w-full bg-black/20 border border-border rounded-lg px-4 py-2.5 text-sm font-mono focus:border-primary outline-none" placeholder={
+                          provider === "OpenAI" ? "e.g. gpt-4o" :
+                          provider === "Anthropic" ? "e.g. claude-3-5-sonnet-20241022" :
+                          provider === "Google" ? "e.g. gemini-1.5-pro" :
+                          provider === "OpenRouter" ? "e.g. openai/gpt-4o, anthropic/claude-3-5-sonnet" : "e.g. model-id"
+                        } />
                       </div>
                     </div>
 

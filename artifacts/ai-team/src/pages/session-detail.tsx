@@ -5,13 +5,26 @@ import {
   useGetSession, 
   useGetSessionMessages, 
   useStartSession, 
-  useAddUserMessage 
+  useAddUserMessage,
+  useListSessionFiles
 } from "@workspace/api-client-react";
-import { ArrowLeft, Play, Send, Activity, Terminal, CircleDashed, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Play, Send, Activity, Terminal, CircleDashed, CheckCircle2, Folder, FileCode, FileJson, FileText, File } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
+
+const getFileIcon = (filename: string) => {
+  if (filename.endsWith('.ts') || filename.endsWith('.tsx')) return '🔷';
+  if (filename.endsWith('.js') || filename.endsWith('.jsx')) return '🟡';
+  if (filename.endsWith('.py')) return '🐍';
+  if (filename.endsWith('.json')) return '{ }';
+  if (filename.endsWith('.md')) return '📝';
+  if (filename.endsWith('.css')) return '🎨';
+  if (filename.endsWith('.html')) return '🌐';
+  if (filename.endsWith('.sh')) return '⚡';
+  return '📄';
+};
 
 export default function SessionDetail() {
   const { id } = useParams();
@@ -31,6 +44,12 @@ export default function SessionDetail() {
     }
   });
 
+  const { data: files = [], isLoading: loadingFiles } = useListSessionFiles(id || "", {
+    query: {
+      refetchInterval: () => session?.status === 'running' ? 2000 : false
+    }
+  });
+
   const startMutation = useStartSession();
   const addMsgMutation = useAddUserMessage();
 
@@ -38,11 +57,25 @@ export default function SessionDetail() {
   const [isStartOpen, setIsStartOpen] = useState(false);
   const [startPrompt, setStartPrompt] = useState("");
   const [rounds, setRounds] = useState(3);
+  const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
+  const [lastFileCount, setLastFileCount] = useState(0);
 
   // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
+
+  // Auto-select most recently updated file
+  useEffect(() => {
+    if (files.length > 0) {
+      const sorted = [...files].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+      
+      if (files.length > lastFileCount || !selectedFileId) {
+        setSelectedFileId(sorted[0].id);
+      }
+      setLastFileCount(files.length);
+    }
+  }, [files, lastFileCount, selectedFileId]);
 
   if (loadingSession || loadingMessages) {
     return (
@@ -99,12 +132,13 @@ export default function SessionDetail() {
   };
 
   const StatusIcon = statusIcons[session.status];
+  const selectedFile = files.find(f => f.id === selectedFileId);
 
   return (
     <AppLayout>
-      <div className="flex flex-col h-[calc(100vh)]">
+      <div className="flex flex-col h-screen overflow-hidden">
         {/* Header */}
-        <header className="flex-shrink-0 h-16 border-b border-border/50 bg-card/50 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-20">
+        <header className="flex-shrink-0 h-16 border-b border-border/50 bg-card/50 backdrop-blur-md px-6 flex items-center justify-between z-20">
           <div className="flex items-center gap-4">
             <Link href="/sessions" className="p-2 -ml-2 rounded-lg hover:bg-white/5 text-muted-foreground hover:text-white transition-colors">
               <ArrowLeft className="w-5 h-5" />
@@ -123,8 +157,6 @@ export default function SessionDetail() {
 
           <div className="flex items-center gap-4">
             <div className="flex -space-x-2">
-              {/* Agent avatars placeholder - ideally we'd fetch the specific agents but we have IDs. 
-                  In a real app we'd map agentIds to the agents list. Assuming we have them in messages */}
               {Array.from(new Set(messages.filter(m => m.role === 'assistant').map(m => m.agentAvatar))).slice(0, 3).map((avatar, i) => (
                  <div key={i} className="w-8 h-8 rounded bg-background border border-border flex items-center justify-center text-sm z-10 relative">{avatar}</div>
               ))}
@@ -141,187 +173,287 @@ export default function SessionDetail() {
           </div>
         </header>
 
-        {/* Chat Area */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-transparent relative scroll-smooth">
-          {messages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-muted-foreground/50 font-mono text-sm">
-              <Terminal className="w-12 h-12 mb-4 opacity-50" />
-              SESSION INITIALIZED. AWAITING START COMMAND...
-            </div>
-          ) : (
-            <div className="max-w-4xl mx-auto space-y-6">
-              {messages.map((msg, idx) => {
-                const isSystem = msg.role === 'system';
-                const isUser = msg.role === 'user';
-                
-                if (isSystem) {
-                  return (
-                    <div key={msg.id} className="flex justify-center my-8">
-                      <div className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-muted-foreground flex items-center gap-2">
-                        <Activity className="w-3 h-3" />
-                        {msg.content}
-                      </div>
-                    </div>
-                  );
-                }
+        <div className="flex flex-1 overflow-hidden">
+          {/* LEFT PANE: Chat */}
+          <div className="flex flex-col w-[60%] border-r border-border/50 bg-background relative">
+            <div className="flex-1 overflow-y-auto p-6 space-y-6 scroll-smooth">
+              {messages.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-muted-foreground/50 font-mono text-sm">
+                  <Terminal className="w-12 h-12 mb-4 opacity-50" />
+                  SESSION INITIALIZED. AWAITING START COMMAND...
+                </div>
+              ) : (
+                <div className="max-w-4xl mx-auto space-y-6">
+                  {messages.map((msg) => {
+                    const isSystem = msg.role === 'system';
+                    const isUser = msg.role === 'user';
+                    
+                    if (isSystem) {
+                      if (msg.content.startsWith('__FILE_OP__:')) {
+                        const path = msg.content.replace('__FILE_OP__:', '').trim();
+                        return (
+                          <div key={msg.id} className="flex justify-center my-4">
+                            <button 
+                              onClick={() => {
+                                const file = files.find(f => f.path === path);
+                                if (file) setSelectedFileId(file.id);
+                              }}
+                              className="px-4 py-1.5 rounded-full bg-cyan-950/30 border border-cyan-900/50 text-xs font-mono text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/40 transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
+                            >
+                              📄 {msg.agentName} wrote {path}
+                            </button>
+                          </div>
+                        );
+                      }
 
-                return (
-                  <motion.div 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    key={msg.id} 
-                    className={cn(
-                      "flex gap-4",
-                      isUser ? "flex-row-reverse" : ""
-                    )}
-                  >
-                    <div className={cn(
-                      "flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-xl shadow-lg border",
-                      isUser ? "bg-secondary border-border" : "border-border/50"
-                    )} style={!isUser ? { backgroundColor: `${msg.agentColor}20`, borderColor: `${msg.agentColor}40` } : {}}>
-                      {isUser ? '👤' : msg.agentAvatar}
-                    </div>
+                      return (
+                        <div key={msg.id} className="flex justify-center my-8">
+                          <div className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-muted-foreground flex items-center gap-2">
+                            <Activity className="w-3 h-3" />
+                            {msg.content}
+                          </div>
+                        </div>
+                      );
+                    }
 
-                    <div className={cn("flex flex-col max-w-[80%]", isUser ? "items-end" : "items-start")}>
-                      <div className="flex items-center gap-2 mb-1.5 px-1">
-                        <span className="text-sm font-bold" style={{ color: isUser ? '#E5E5E5' : msg.agentColor }}>
-                          {isUser ? 'You' : msg.agentName}
-                        </span>
-                        {!isUser && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-muted-foreground border border-white/5">
-                            {msg.agentRole}
-                          </span>
+                    return (
+                      <motion.div 
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        key={msg.id} 
+                        className={cn(
+                          "flex gap-4",
+                          isUser ? "flex-row-reverse" : ""
                         )}
-                        <span className="text-[10px] text-muted-foreground/50 font-mono">
-                          {format(new Date(msg.createdAt), 'HH:mm')}
-                        </span>
-                      </div>
-                      
-                      <div className={cn(
-                        "p-4 rounded-2xl text-sm leading-relaxed prose prose-invert max-w-none shadow-sm",
-                        isUser 
-                          ? "bg-secondary border border-border text-foreground rounded-tr-sm" 
-                          : "bg-card/80 border border-border/50 rounded-tl-sm backdrop-blur-sm"
-                      )}>
-                        {/* Super simple markdown-ish rendering for display */}
-                        {msg.content.split('\n').map((line, i) => (
-                          <p key={i} className="mb-2 last:mb-0 min-h-[1rem]">
-                            {line.startsWith('```') ? (
-                              <span className="block p-3 my-2 bg-black/40 rounded font-mono text-xs text-primary/80 overflow-x-auto border border-white/5">
-                                {line}
+                      >
+                        <div className={cn(
+                          "flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-xl shadow-lg border",
+                          isUser ? "bg-secondary border-border" : "border-border/50"
+                        )} style={!isUser ? { backgroundColor: `${msg.agentColor}20`, borderColor: `${msg.agentColor}40` } : {}}>
+                          {isUser ? '👤' : msg.agentAvatar}
+                        </div>
+
+                        <div className={cn("flex flex-col max-w-[80%]", isUser ? "items-end" : "items-start")}>
+                          <div className="flex items-center gap-2 mb-1.5 px-1">
+                            <span className="text-sm font-bold" style={{ color: isUser ? '#E5E5E5' : msg.agentColor }}>
+                              {isUser ? 'You' : msg.agentName}
+                            </span>
+                            {!isUser && (
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-muted-foreground border border-white/5">
+                                {msg.agentRole}
                               </span>
-                            ) : line}
-                          </p>
-                        ))}
+                            )}
+                            <span className="text-[10px] text-muted-foreground/50 font-mono">
+                              {format(new Date(msg.createdAt), 'HH:mm')}
+                            </span>
+                          </div>
+                          
+                          <div className={cn(
+                            "p-4 rounded-2xl text-sm leading-relaxed prose prose-invert max-w-none shadow-sm",
+                            isUser 
+                              ? "bg-secondary border border-border text-foreground rounded-tr-sm" 
+                              : "bg-card/80 border border-border/50 rounded-tl-sm backdrop-blur-sm"
+                          )}>
+                            {msg.content.split('\n').map((line, i) => (
+                              <p key={i} className="mb-2 last:mb-0 min-h-[1rem]">
+                                {line.startsWith('```') ? (
+                                  <span className="block p-3 my-2 bg-black/40 rounded font-mono text-xs text-primary/80 overflow-x-auto border border-white/5">
+                                    {line}
+                                  </span>
+                                ) : line}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                  
+                  {session.status === 'running' && (
+                    <div className="flex gap-4 opacity-50 animate-pulse">
+                      <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
+                        <Activity className="w-5 h-5 text-muted-foreground" />
+                      </div>
+                      <div className="p-4 rounded-2xl bg-white/5 border border-white/10 w-48 h-12 flex items-center px-4 gap-2">
+                        <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" />
+                        <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce [animation-delay:0.2s]" />
+                        <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce [animation-delay:0.4s]" />
                       </div>
                     </div>
-                  </motion.div>
-                );
-              })}
-              
-              {session.status === 'running' && (
-                <div className="flex gap-4 opacity-50 animate-pulse">
-                  <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
-                    <Activity className="w-5 h-5 text-muted-foreground" />
-                  </div>
-                  <div className="p-4 rounded-2xl bg-white/5 border border-white/10 w-48 h-12 flex items-center px-4 gap-2">
-                    <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" />
-                    <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce [animation-delay:0.2s]" />
-                    <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce [animation-delay:0.4s]" />
-                  </div>
+                  )}
+                  <div ref={messagesEndRef} />
                 </div>
               )}
-              <div ref={messagesEndRef} />
             </div>
-          )}
-        </div>
 
-        {/* Input Area */}
-        <div className="flex-shrink-0 p-4 bg-card/80 backdrop-blur border-t border-border/50">
-          <div className="max-w-4xl mx-auto relative">
-            <form onSubmit={handleSend} className="relative flex items-end gap-2">
-              <textarea
-                value={inputMsg}
-                onChange={(e) => setInputMsg(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSend(e);
-                  }
-                }}
-                placeholder="Send a message to guide the discussion..."
-                className="w-full bg-black/30 border border-border rounded-xl pl-4 pr-14 py-4 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none resize-none max-h-32 min-h-[56px] scrollbar-thin transition-all"
-                rows={1}
-              />
-              <button 
-                type="submit"
-                disabled={!inputMsg.trim() || addMsgMutation.isPending}
-                className="absolute right-2 bottom-2 p-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            </form>
-            <div className="text-center mt-2 text-[10px] font-mono text-muted-foreground uppercase">
-              Press Enter to send, Shift+Enter for new line
+            <div className="flex-shrink-0 p-4 bg-card/80 backdrop-blur border-t border-border/50 z-10 w-full">
+              <div className="max-w-4xl mx-auto relative">
+                <form onSubmit={handleSend} className="relative flex items-end gap-2">
+                  <textarea
+                    value={inputMsg}
+                    onChange={(e) => setInputMsg(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSend(e);
+                      }
+                    }}
+                    placeholder="Send a message to guide the discussion..."
+                    className="w-full bg-black/30 border border-border rounded-xl pl-4 pr-14 py-4 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none resize-none max-h-32 min-h-[56px] scrollbar-thin transition-all"
+                    rows={1}
+                  />
+                  <button 
+                    type="submit"
+                    disabled={!inputMsg.trim() || addMsgMutation.isPending}
+                    className="absolute right-2 bottom-2 p-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </form>
+                <div className="text-center mt-2 text-[10px] font-mono text-muted-foreground uppercase">
+                  Press Enter to send, Shift+Enter for new line
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT PANE: File Explorer */}
+          <div className="flex flex-col w-[40%] bg-black/20 z-10 h-full">
+            {/* File Tree */}
+            <div className="flex-shrink-0 h-[40%] border-b border-border/50 flex flex-col bg-card/30">
+              <div className="px-4 py-3 flex items-center gap-2 border-b border-border/50 bg-black/20">
+                <Folder className="w-4 h-4 text-muted-foreground" />
+                <h2 className="text-sm font-semibold font-display tracking-wide text-foreground">Workspace Files</h2>
+              </div>
+              <div className="flex-1 overflow-y-auto p-2 scroll-smooth">
+                {files.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center p-4">
+                    <p className="text-xs text-muted-foreground font-mono">No files yet. Agents will create files as they work.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    {files.map(file => {
+                      const isSelected = selectedFileId === file.id;
+                      return (
+                        <button
+                          key={file.id}
+                          onClick={() => setSelectedFileId(file.id)}
+                          className={cn(
+                            "w-full flex items-center justify-between px-3 py-2 rounded-md text-sm transition-all group",
+                            isSelected 
+                              ? "bg-primary/10 text-primary" 
+                              : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
+                          )}
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            <span className="opacity-80">{getFileIcon(file.path)}</span>
+                            <span className="truncate font-mono text-xs">{file.path}</span>
+                          </div>
+                          <div className="flex-shrink-0 text-[10px] font-mono opacity-50 group-hover:opacity-100 transition-opacity flex items-center gap-1">
+                            {file.createdByAgentName}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* File Viewer */}
+            <div className="flex-1 overflow-hidden flex flex-col bg-[#0d1117]">
+              {selectedFile ? (
+                <>
+                  <div className="flex items-center justify-between px-4 py-2 border-b border-border/50 bg-black/40">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono text-muted-foreground">{selectedFile.path}</span>
+                      {selectedFile.language && (
+                        <span className="px-1.5 py-0.5 rounded-sm bg-white/5 text-[10px] font-mono text-muted-foreground border border-white/10 uppercase">
+                          {selectedFile.language}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground font-mono">
+                      Last edited by {selectedFile.createdByAgentName}
+                    </div>
+                  </div>
+                  <div className="flex-1 overflow-auto p-4 text-sm font-mono leading-relaxed relative">
+                    <pre className="text-gray-300 w-full overflow-visible">
+                      <code style={{ counterReset: 'line' }}>
+                        {selectedFile.content.split('\n').map((line, i) => (
+                          <div key={i} className="table-row">
+                            <span className="table-cell text-right pr-4 text-muted-foreground/40 select-none w-[1%] whitespace-nowrap before:content-[counter(line)] before:[counter-increment:line]"></span>
+                            <span className="table-cell break-all whitespace-pre-wrap">{line || ' '}</span>
+                          </div>
+                        ))}
+                      </code>
+                    </pre>
+                  </div>
+                </>
+              ) : (
+                <div className="h-full flex items-center justify-center text-muted-foreground/50 font-mono text-xs p-4 text-center">
+                  Select a file to view its content
+                </div>
+              )}
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Start Session Dialog */}
-      <AnimatePresence>
-        {isStartOpen && (
-          <motion.div 
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-          >
+        {/* Start Session Dialog */}
+        <AnimatePresence>
+          {isStartOpen && (
             <motion.div 
-              initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
-              className="w-full max-w-lg bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden"
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
             >
-              <div className="p-6 border-b border-border/50">
-                <h2 className="text-xl font-display font-bold">Start AI Discussion</h2>
-                <p className="text-sm text-muted-foreground mt-1">Provide the initial prompt to kick off the collaboration.</p>
-              </div>
-              <div className="p-6 space-y-6">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Initial Prompt / Task</label>
-                  <textarea 
-                    value={startPrompt}
-                    onChange={(e) => setStartPrompt(e.target.value)}
-                    className="w-full h-32 bg-black/20 border border-border rounded-lg p-3 text-sm focus:border-primary outline-none resize-none"
-                    placeholder="E.g. Analyze the current codebase and propose an architecture for the new payment service."
-                  />
+              <motion.div 
+                initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
+                className="w-full max-w-lg bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden"
+              >
+                <div className="p-6 border-b border-border/50">
+                  <h2 className="text-xl font-display font-bold">Start AI Discussion</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Provide the initial prompt to kick off the collaboration.</p>
                 </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium flex justify-between">
-                    <span>Number of discussion rounds</span>
-                    <span className="text-primary font-mono">{rounds}</span>
-                  </label>
-                  <input 
-                    type="range" min="1" max="10" 
-                    value={rounds} onChange={(e) => setRounds(parseInt(e.target.value))}
-                    className="w-full accent-primary"
-                  />
-                  <div className="flex justify-between text-xs text-muted-foreground font-mono">
-                    <span>1</span><span>10</span>
+                <div className="p-6 space-y-6">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Initial Prompt / Task</label>
+                    <textarea 
+                      value={startPrompt}
+                      onChange={(e) => setStartPrompt(e.target.value)}
+                      className="w-full h-32 bg-black/20 border border-border rounded-lg p-3 text-sm focus:border-primary outline-none resize-none"
+                      placeholder="E.g. Analyze the current codebase and propose an architecture for the new payment service."
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium flex justify-between">
+                      <span>Number of discussion rounds</span>
+                      <span className="text-primary font-mono">{rounds}</span>
+                    </label>
+                    <input 
+                      type="range" min="1" max="10" 
+                      value={rounds} onChange={(e) => setRounds(parseInt(e.target.value))}
+                      className="w-full accent-primary"
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground font-mono">
+                      <span>1</span><span>10</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="p-6 border-t border-border/50 bg-black/20 flex justify-end gap-3">
-                <button onClick={() => setIsStartOpen(false)} className="px-4 py-2 text-sm text-muted-foreground hover:text-white">Cancel</button>
-                <button 
-                  onClick={handleStart}
-                  disabled={!startPrompt.trim() || startMutation.isPending}
-                  className="px-6 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-lg hover:bg-primary/90 disabled:opacity-50 shadow-lg shadow-primary/20 flex items-center gap-2"
-                >
-                  {startMutation.isPending ? 'Starting...' : <><Play className="w-4 h-4" /> Start Execution</>}
-                </button>
-              </div>
+                <div className="p-6 border-t border-border/50 bg-black/20 flex justify-end gap-3">
+                  <button onClick={() => setIsStartOpen(false)} className="px-4 py-2 text-sm text-muted-foreground hover:text-white">Cancel</button>
+                  <button 
+                    onClick={handleStart}
+                    disabled={!startPrompt.trim() || startMutation.isPending}
+                    className="px-6 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-lg hover:bg-primary/90 disabled:opacity-50 shadow-lg shadow-primary/20 flex items-center gap-2"
+                  >
+                    {startMutation.isPending ? 'Starting...' : <><Play className="w-4 h-4" /> Start Execution</>}
+                  </button>
+                </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>
+      </div>
     </AppLayout>
   );
 }

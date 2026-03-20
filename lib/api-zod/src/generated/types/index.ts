@@ -20,3 +20,4 @@ export * from "./sessionWithMessages";
 export * from "./startSessionRequest";
 export * from "./successResponse";
 export * from "./updateAgentRequest";
+export * from "./workspaceFile";

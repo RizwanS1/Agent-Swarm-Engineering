@@ -213,6 +213,46 @@ export const StartSessionResponse = zod.object({
 });
 
 /**
+ * @summary List all workspace files for a session
+ */
+export const ListSessionFilesParams = zod.object({
+  sessionId: zod.coerce.string(),
+});
+
+export const ListSessionFilesResponseItem = zod.object({
+  id: zod.string(),
+  sessionId: zod.string(),
+  path: zod.string(),
+  content: zod.string(),
+  language: zod.string(),
+  createdByAgentId: zod.string(),
+  createdByAgentName: zod.string(),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+export const ListSessionFilesResponse = zod.array(ListSessionFilesResponseItem);
+
+/**
+ * @summary Get a specific workspace file
+ */
+export const GetSessionFileParams = zod.object({
+  sessionId: zod.coerce.string(),
+  fileId: zod.coerce.string(),
+});
+
+export const GetSessionFileResponse = zod.object({
+  id: zod.string(),
+  sessionId: zod.string(),
+  path: zod.string(),
+  content: zod.string(),
+  language: zod.string(),
+  createdByAgentId: zod.string(),
+  createdByAgentName: zod.string(),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+
+/**
  * @summary Get all messages for a session
  */
 export const GetSessionMessagesParams = zod.object({

@@ -122,3 +122,15 @@ export interface StartSessionRequest {
 export interface AddUserMessageRequest {
   content: string;
 }
+
+export interface WorkspaceFile {
+  id: string;
+  sessionId: string;
+  path: string;
+  content: string;
+  language: string;
+  createdByAgentId: string;
+  createdByAgentName: string;
+  createdAt: string;
+  updatedAt: string;
+}
