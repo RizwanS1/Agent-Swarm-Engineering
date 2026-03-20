@@ -1,0 +1,16 @@
+packages:
+  "framer-motion": "For page transitions, list animations, and micro-interactions"
+  "date-fns": "For formatting timestamps nicely in the chat interface"
+  "react-hook-form": "For robust form state management"
+  "@hookform/resolvers": "For Zod schema validation in forms"
+  "zod": "For form validation schemas"
+  "lucide-react": "For beautiful consistent icons"
+
+images:
+  - path: "artifacts/ai-team/public/images/terminal-bg.png"
+    description: "Abstract subtle dark background with a very faint grid and glowing terminal cursor hints, mostly dark grey/black #0A0A0A"
+    aspect_ratio: "16:9"
+
+notes:
+  - Expects the @workspace/api-client-react hooks to be available and exported directly from the package index
+  - UI components from src/components/ui/ are assumed to be standard Shadcn UI shapes
