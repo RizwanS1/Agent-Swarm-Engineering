@@ -45,6 +45,33 @@ export default function Team() {
 
   const provider = form.watch("provider");
 
+  const PROVIDER_MODELS: Record<string, { id: string; label: string }[]> = {
+    OpenAI: [
+      { id: "gpt-4o", label: "GPT-4o" },
+      { id: "gpt-4o-mini", label: "GPT-4o Mini" },
+      { id: "gpt-4-turbo", label: "GPT-4 Turbo" },
+      { id: "o1", label: "o1" },
+      { id: "o1-mini", label: "o1 Mini" },
+      { id: "o3-mini", label: "o3 Mini" },
+    ],
+    Anthropic: [
+      { id: "claude-3-5-sonnet-20241022", label: "Claude 3.5 Sonnet" },
+      { id: "claude-3-5-haiku-20241022", label: "Claude 3.5 Haiku" },
+      { id: "claude-3-opus-20240229", label: "Claude 3 Opus" },
+    ],
+    Google: [
+      { id: "gemini-2.0-flash-exp", label: "Gemini 2.0 Flash" },
+      { id: "gemini-1.5-pro", label: "Gemini 1.5 Pro" },
+      { id: "gemini-1.5-flash", label: "Gemini 1.5 Flash" },
+    ],
+    Mistral: [
+      { id: "mistral-large-latest", label: "Mistral Large" },
+      { id: "mistral-medium-latest", label: "Mistral Medium" },
+      { id: "mistral-small-latest", label: "Mistral Small" },
+      { id: "codestral-latest", label: "Codestral" },
+    ],
+  };
+
   const openCreate = () => {
     setEditingId(null);
     form.reset({ color: "#06b6d4", avatar: "🤖", model: "gpt-4o", provider: "OpenAI", name: "", role: "", roleDescription: "", systemPrompt: "", apiKey: "" });
@@ -230,7 +257,19 @@ export default function Team() {
                     <div className="grid grid-cols-2 gap-6">
                       <div className="space-y-2">
                         <label className="text-sm font-medium text-white/80">Provider</label>
-                        <select {...form.register("provider")} className="w-full bg-black/20 border border-border rounded-lg px-4 py-2.5 text-sm focus:border-primary outline-none appearance-none">
+                        <select
+                          {...form.register("provider")}
+                          onChange={(e) => {
+                            form.setValue("provider", e.target.value);
+                            const defaults = PROVIDER_MODELS[e.target.value];
+                            if (defaults && defaults.length > 0) {
+                              form.setValue("model", defaults[0].id);
+                            } else {
+                              form.setValue("model", "");
+                            }
+                          }}
+                          className="w-full bg-black/20 border border-border rounded-lg px-4 py-2.5 text-sm focus:border-primary outline-none appearance-none"
+                        >
                           <option value="OpenAI">OpenAI</option>
                           <option value="Anthropic">Anthropic</option>
                           <option value="Google">Google</option>
@@ -239,14 +278,20 @@ export default function Team() {
                         </select>
                       </div>
                       <div className="space-y-2">
-                        <label className="text-sm font-medium text-white/80">Model ID</label>
-                        <input {...form.register("model")} className="w-full bg-black/20 border border-border rounded-lg px-4 py-2.5 text-sm font-mono focus:border-primary outline-none" placeholder={
-                          provider === "OpenAI" ? "e.g. gpt-4o" :
-                          provider === "Anthropic" ? "e.g. claude-3-5-sonnet-20241022" :
-                          provider === "Google" ? "e.g. gemini-1.5-pro" :
-                          provider === "Mistral" ? "e.g. mistral-large-latest, mistral-small-latest" :
-                          provider === "OpenRouter" ? "e.g. openai/gpt-4o, anthropic/claude-3-5-sonnet" : "e.g. model-id"
-                        } />
+                        <label className="text-sm font-medium text-white/80">Model</label>
+                        {PROVIDER_MODELS[provider] ? (
+                          <select {...form.register("model")} className="w-full bg-black/20 border border-border rounded-lg px-4 py-2.5 text-sm focus:border-primary outline-none appearance-none">
+                            {PROVIDER_MODELS[provider].map((m) => (
+                              <option key={m.id} value={m.id}>{m.label}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            {...form.register("model")}
+                            className="w-full bg-black/20 border border-border rounded-lg px-4 py-2.5 text-sm font-mono focus:border-primary outline-none"
+                            placeholder="e.g. openai/gpt-4o, meta-llama/llama-3.1-70b-instruct"
+                          />
+                        )}
                       </div>
                     </div>
 
