@@ -159,6 +159,13 @@ async function callAgent(
     systemPrompt,
     { "HTTP-Referer": "https://ai-team.replit.app", "X-Title": "AI Engineering Team" }
   );
+  if (p === "mistral") return callOpenAICompatible(
+    "https://api.mistral.ai/v1",
+    apiKey,
+    model,
+    messages,
+    systemPrompt
+  );
   throw new Error(`Unknown provider: ${provider}`);
 }
 

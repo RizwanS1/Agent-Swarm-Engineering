@@ -234,6 +234,7 @@ export default function Team() {
                           <option value="OpenAI">OpenAI</option>
                           <option value="Anthropic">Anthropic</option>
                           <option value="Google">Google</option>
+                          <option value="Mistral">Mistral</option>
                           <option value="OpenRouter">OpenRouter</option>
                         </select>
                       </div>
@@ -243,6 +244,7 @@ export default function Team() {
                           provider === "OpenAI" ? "e.g. gpt-4o" :
                           provider === "Anthropic" ? "e.g. claude-3-5-sonnet-20241022" :
                           provider === "Google" ? "e.g. gemini-1.5-pro" :
+                          provider === "Mistral" ? "e.g. mistral-large-latest, mistral-small-latest" :
                           provider === "OpenRouter" ? "e.g. openai/gpt-4o, anthropic/claude-3-5-sonnet" : "e.g. model-id"
                         } />
                       </div>
