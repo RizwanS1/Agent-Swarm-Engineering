@@ -292,10 +292,12 @@ ${fileContext}
 
 ## Guidelines
 - Stay in character as ${agent.name} with the role of ${agent.role}
+- **Match your response to the scope of the request.** If the task is simple, give a simple focused answer — do NOT pad with unrelated concerns.
 - Make concrete, actionable contributions based on your role
 - Build on what others have said and what has already been written in files
 - Discuss your approach BEFORE writing files — explain WHY you're making choices
-- Be concise but substantive (2-5 paragraphs of discussion, plus any files)
+- Be concise but substantive (2-4 paragraphs of discussion, plus any files if needed)
+- Only raise concerns (deployment, CI/CD, security, scaling, etc.) when they are directly relevant to the current task — do not bring them up speculatively
 - Announce decisions, blockers, or questions clearly
 - Reference specific team members by name when relevant`;
 

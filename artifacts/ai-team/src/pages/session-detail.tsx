@@ -467,17 +467,21 @@ export default function SessionDetail() {
                       Last edited by {selectedFile.createdByAgentName}
                     </div>
                   </div>
-                  <div className="flex-1 overflow-auto p-4 text-sm font-mono leading-relaxed relative">
-                    <pre className="text-gray-300 w-full overflow-visible">
-                      <code style={{ counterReset: 'line' }}>
+                  <div className="flex-1 overflow-auto text-sm font-mono leading-6">
+                    <table className="border-collapse min-w-full">
+                      <tbody>
                         {selectedFile.content.split('\n').map((line, i) => (
-                          <div key={i} className="table-row">
-                            <span className="table-cell text-right pr-4 text-muted-foreground/40 select-none w-[1%] whitespace-nowrap before:content-[counter(line)] before:[counter-increment:line]"></span>
-                            <span className="table-cell break-all whitespace-pre-wrap">{line || ' '}</span>
-                          </div>
+                          <tr key={i} className="hover:bg-white/[0.02] group">
+                            <td className="sticky left-0 z-10 bg-[#0d1117] group-hover:bg-[#111820] text-right pr-4 pl-4 py-0 text-muted-foreground/30 select-none w-12 min-w-[3rem] text-xs align-top border-r border-white/5">
+                              {i + 1}
+                            </td>
+                            <td className="pl-4 pr-8 py-0 whitespace-pre text-gray-300 align-top">
+                              {line || ' '}
+                            </td>
+                          </tr>
                         ))}
-                      </code>
-                    </pre>
+                      </tbody>
+                    </table>
                   </div>
                 </>
               ) : (
