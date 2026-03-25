@@ -207,7 +207,7 @@ paths:
     post:
       operationId: startSession
       tags: [sessions]
-      summary: Start/resume agent discussion in a session
+      summary: Start agent discussion in a session
       parameters:
         - name: sessionId
           in: path
@@ -223,6 +223,50 @@ paths:
       responses:
         "200":
           description: Session started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /sessions/{sessionId}/continue:
+    post:
+      operationId: continueSession
+      tags: [sessions]
+      summary: Continue a paused session with optional guidance
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContinueSessionRequest"
+      responses:
+        "200":
+          description: Session continued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /sessions/{sessionId}/stop:
+    post:
+      operationId: stopSession
+      tags: [sessions]
+      summary: Stop a running or paused session
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Session stopped
           content:
             application/json:
               schema:
@@ -522,6 +566,19 @@ components:
           maximum: 20
       required:
         - prompt
+
+    ContinueSessionRequest:
+      type: object
+      properties:
+        guidance:
+          type: string
+        rounds:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 1
+      required:
+        - rounds
 
     Message:
       type: object

@@ -19,6 +19,7 @@ import type {
 import type {
   AddUserMessageRequest,
   Agent,
+  ContinueSessionRequest,
   CreateAgentRequest,
   CreateSessionRequest,
   ErrorResponse,
@@ -864,7 +865,7 @@ export const useDeleteSession = <
 };
 
 /**
- * @summary Start/resume agent discussion in a session
+ * @summary Start agent discussion in a session
  */
 export const getStartSessionUrl = (sessionId: string) => {
   return `/api/sessions/${sessionId}/start`;
@@ -928,7 +929,7 @@ export type StartSessionMutationBody = BodyType<StartSessionRequest>;
 export type StartSessionMutationError = ErrorType<unknown>;
 
 /**
- * @summary Start/resume agent discussion in a session
+ * @summary Start agent discussion in a session
  */
 export const useStartSession = <
   TError = ErrorType<unknown>,
@@ -948,6 +949,177 @@ export const useStartSession = <
   TContext
 > => {
   return useMutation(getStartSessionMutationOptions(options));
+};
+
+/**
+ * @summary Continue a paused session with optional guidance
+ */
+export const getContinueSessionUrl = (sessionId: string) => {
+  return `/api/sessions/${sessionId}/continue`;
+};
+
+export const continueSession = async (
+  sessionId: string,
+  continueSessionRequest: ContinueSessionRequest,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getContinueSessionUrl(sessionId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(continueSessionRequest),
+  });
+};
+
+export const getContinueSessionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof continueSession>>,
+    TError,
+    { sessionId: string; data: BodyType<ContinueSessionRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof continueSession>>,
+  TError,
+  { sessionId: string; data: BodyType<ContinueSessionRequest> },
+  TContext
+> => {
+  const mutationKey = ["continueSession"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof continueSession>>,
+    { sessionId: string; data: BodyType<ContinueSessionRequest> }
+  > = (props) => {
+    const { sessionId, data } = props ?? {};
+
+    return continueSession(sessionId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ContinueSessionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof continueSession>>
+>;
+export type ContinueSessionMutationBody = BodyType<ContinueSessionRequest>;
+export type ContinueSessionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Continue a paused session with optional guidance
+ */
+export const useContinueSession = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof continueSession>>,
+    TError,
+    { sessionId: string; data: BodyType<ContinueSessionRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof continueSession>>,
+  TError,
+  { sessionId: string; data: BodyType<ContinueSessionRequest> },
+  TContext
+> => {
+  return useMutation(getContinueSessionMutationOptions(options));
+};
+
+/**
+ * @summary Stop a running or paused session
+ */
+export const getStopSessionUrl = (sessionId: string) => {
+  return `/api/sessions/${sessionId}/stop`;
+};
+
+export const stopSession = async (
+  sessionId: string,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getStopSessionUrl(sessionId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getStopSessionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof stopSession>>,
+    TError,
+    { sessionId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof stopSession>>,
+  TError,
+  { sessionId: string },
+  TContext
+> => {
+  const mutationKey = ["stopSession"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof stopSession>>,
+    { sessionId: string }
+  > = (props) => {
+    const { sessionId } = props ?? {};
+
+    return stopSession(sessionId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StopSessionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof stopSession>>
+>;
+
+export type StopSessionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Stop a running or paused session
+ */
+export const useStopSession = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof stopSession>>,
+    TError,
+    { sessionId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof stopSession>>,
+  TError,
+  { sessionId: string },
+  TContext
+> => {
+  return useMutation(getStopSessionMutationOptions(options));
 };
 
 /**

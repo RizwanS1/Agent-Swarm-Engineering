@@ -194,7 +194,7 @@ export const DeleteSessionResponse = zod.object({
 });
 
 /**
- * @summary Start/resume agent discussion in a session
+ * @summary Start agent discussion in a session
  */
 export const StartSessionParams = zod.object({
   sessionId: zod.coerce.string(),
@@ -208,6 +208,42 @@ export const StartSessionBody = zod.object({
 });
 
 export const StartSessionResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string().optional(),
+});
+
+/**
+ * @summary Continue a paused session with optional guidance
+ */
+export const ContinueSessionParams = zod.object({
+  sessionId: zod.coerce.string(),
+});
+
+export const continueSessionBodyRoundsDefault = 1;
+export const continueSessionBodyRoundsMax = 20;
+
+export const ContinueSessionBody = zod.object({
+  guidance: zod.string().optional(),
+  rounds: zod
+    .number()
+    .min(1)
+    .max(continueSessionBodyRoundsMax)
+    .default(continueSessionBodyRoundsDefault),
+});
+
+export const ContinueSessionResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string().optional(),
+});
+
+/**
+ * @summary Stop a running or paused session
+ */
+export const StopSessionParams = zod.object({
+  sessionId: zod.coerce.string(),
+});
+
+export const StopSessionResponse = zod.object({
   success: zod.boolean(),
   message: zod.string().optional(),
 });

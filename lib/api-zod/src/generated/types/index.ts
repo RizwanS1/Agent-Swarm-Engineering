@@ -8,6 +8,7 @@
 
 export * from "./addUserMessageRequest";
 export * from "./agent";
+export * from "./continueSessionRequest";
 export * from "./createAgentRequest";
 export * from "./createSessionRequest";
 export * from "./errorResponse";

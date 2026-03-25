@@ -119,6 +119,15 @@ export interface StartSessionRequest {
   rounds?: number;
 }
 
+export interface ContinueSessionRequest {
+  guidance?: string;
+  /**
+   * @minimum 1
+   * @maximum 20
+   */
+  rounds: number;
+}
+
 export interface AddUserMessageRequest {
   content: string;
 }

@@ -244,13 +244,18 @@ export async function runSession(
     .where(eq(messagesTable.sessionId, sessionId))
     .orderBy(asc(messagesTable.createdAt));
 
+  // On first start, include the prompt as the task context.
+  // On continuation, prompt is empty — the guidance was already saved as a DB
+  // message before runSession was called, so it appears in existingMessages.
   const conversationHistory: HistoryEntry[] = [
-    { role: "user", content: `TASK/DISCUSSION: ${prompt}` },
+    ...(prompt ? [{ role: "user" as const, content: `TASK/DISCUSSION: ${prompt}` }] : []),
     ...existingMessages
-      .filter((m) => m.agentId !== "user" && m.role !== "system")
+      .filter((m) => m.role !== "system")
       .map((m) => ({
         role: "user" as const,
-        content: `[${m.agentName} - ${m.agentRole}]: ${m.content}`,
+        content: m.agentId === "user"
+          ? m.content
+          : `[${m.agentName} - ${m.agentRole}]: ${m.content}`,
         agentId: m.agentId,
       })),
   ];
@@ -422,8 +427,8 @@ ${fileContext}
 
   await db
     .update(sessionsTable)
-    .set({ status: "completed", messageCount: finalCount.length, updatedAt: new Date() })
+    .set({ status: "paused", messageCount: finalCount.length, updatedAt: new Date() })
     .where(eq(sessionsTable.id, sessionId));
 
-  logger.info({ sessionId }, "Session completed");
+  logger.info({ sessionId }, "Session paused — awaiting user guidance");
 }

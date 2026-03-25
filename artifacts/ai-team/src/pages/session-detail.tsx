@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams, Link } from "wouter";
 import { AppLayout } from "@/components/layout";
 import { 
@@ -6,9 +6,11 @@ import {
   useGetSessionMessages, 
   useStartSession, 
   useAddUserMessage,
-  useListSessionFiles
+  useListSessionFiles,
+  useContinueSession,
+  useStopSession,
 } from "@workspace/api-client-react";
-import { ArrowLeft, Play, Send, Activity, Terminal, CircleDashed, CheckCircle2, Folder, FileCode, FileJson, FileText, File } from "lucide-react";
+import { ArrowLeft, Play, Send, Activity, Terminal, CircleDashed, CheckCircle2, Folder, PauseCircle, StopCircle, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -31,7 +33,9 @@ export default function SessionDetail() {
   const queryClient = useQueryClient();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
-  // Refetch every 2s if running
+  const isActive = (status?: string) => status === 'running' || status === 'paused';
+
+  // Refetch every 2s while running; once more when just paused to grab final messages
   const { data: session, isLoading: loadingSession } = useGetSession(id || "", {
     query: {
       refetchInterval: (query) => query.state.data?.status === 'running' ? 2000 : false
@@ -51,12 +55,16 @@ export default function SessionDetail() {
   });
 
   const startMutation = useStartSession();
+  const continueMutation = useContinueSession();
+  const stopMutation = useStopSession();
   const addMsgMutation = useAddUserMessage();
 
   const [inputMsg, setInputMsg] = useState("");
   const [isStartOpen, setIsStartOpen] = useState(false);
   const [startPrompt, setStartPrompt] = useState("");
-  const [rounds, setRounds] = useState(3);
+  const [rounds, setRounds] = useState(1);
+  const [guidance, setGuidance] = useState("");
+  const [continueRounds, setContinueRounds] = useState(1);
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
   const [lastFileCount, setLastFileCount] = useState(0);
 
@@ -117,21 +125,36 @@ export default function SessionDetail() {
     queryClient.invalidateQueries({ queryKey: [`/api/sessions/${session.id}`] });
   };
 
-  const statusColors = {
+  const handleContinue = async () => {
+    await continueMutation.mutateAsync({
+      sessionId: session.id,
+      data: { guidance: guidance.trim() || undefined, rounds: continueRounds },
+    });
+    setGuidance("");
+    queryClient.invalidateQueries({ queryKey: [`/api/sessions/${session.id}`] });
+    queryClient.invalidateQueries({ queryKey: [`/api/sessions/${session.id}/messages`] });
+  };
+
+  const handleStop = async () => {
+    await stopMutation.mutateAsync({ sessionId: session.id });
+    queryClient.invalidateQueries({ queryKey: [`/api/sessions/${session.id}`] });
+  };
+
+  const statusColors: Record<string, string> = {
     idle: "text-muted-foreground",
     running: "text-primary glow-primary-sm",
     completed: "text-green-400",
-    paused: "text-yellow-400"
+    paused: "text-yellow-400",
   };
 
-  const statusIcons = {
+  const statusIcons: Record<string, React.ElementType> = {
     idle: CircleDashed,
     running: Activity,
     completed: CheckCircle2,
-    paused: CircleDashed
+    paused: PauseCircle,
   };
 
-  const StatusIcon = statusIcons[session.status];
+  const StatusIcon = statusIcons[session.status] ?? CircleDashed;
   const selectedFile = files.find(f => f.id === selectedFileId);
 
   return (
@@ -162,12 +185,21 @@ export default function SessionDetail() {
               ))}
             </div>
             
-            {session.status !== 'running' && (
+            {session.status === 'idle' && (
               <button 
                 onClick={() => setIsStartOpen(true)}
                 className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 text-sm rounded-lg font-medium transition-all shadow-lg shadow-primary/20"
               >
                 <Play className="w-4 h-4" /> Start Discussion
+              </button>
+            )}
+            {session.status === 'paused' && (
+              <button 
+                onClick={handleStop}
+                disabled={stopMutation.isPending}
+                className="flex items-center gap-2 border border-red-800/50 text-red-400 hover:bg-red-900/20 px-4 py-2 text-sm rounded-lg font-medium transition-all"
+              >
+                <StopCircle className="w-4 h-4" /> Stop Session
               </button>
             )}
           </div>
@@ -286,35 +318,93 @@ export default function SessionDetail() {
               )}
             </div>
 
-            <div className="flex-shrink-0 p-4 bg-card/80 backdrop-blur border-t border-border/50 z-10 w-full">
-              <div className="max-w-4xl mx-auto relative">
-                <form onSubmit={handleSend} className="relative flex items-end gap-2">
+            {session.status === 'paused' ? (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex-shrink-0 border-t border-yellow-800/40 bg-yellow-950/20 p-4 z-10"
+              >
+                <div className="max-w-4xl mx-auto space-y-3">
+                  <div className="flex items-center gap-2 text-yellow-400 text-sm font-medium">
+                    <PauseCircle className="w-4 h-4" />
+                    Round complete — guide the next round
+                  </div>
                   <textarea
-                    value={inputMsg}
-                    onChange={(e) => setInputMsg(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        handleSend(e);
-                      }
-                    }}
-                    placeholder="Send a message to guide the discussion..."
-                    className="w-full bg-black/30 border border-border rounded-xl pl-4 pr-14 py-4 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none resize-none max-h-32 min-h-[56px] scrollbar-thin transition-all"
-                    rows={1}
+                    value={guidance}
+                    onChange={(e) => setGuidance(e.target.value)}
+                    placeholder="Optional: give the team direction, focus, or a new sub-task... (leave blank to let them continue freely)"
+                    className="w-full bg-black/30 border border-yellow-800/40 rounded-xl px-4 py-3 text-sm focus:border-yellow-600 focus:ring-1 focus:ring-yellow-600/30 outline-none resize-none min-h-[72px] max-h-40 transition-all placeholder:text-muted-foreground/50"
+                    rows={2}
                   />
-                  <button 
-                    type="submit"
-                    disabled={!inputMsg.trim() || addMsgMutation.isPending}
-                    className="absolute right-2 bottom-2 p-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
-                </form>
-                <div className="text-center mt-2 text-[10px] font-mono text-muted-foreground uppercase">
-                  Press Enter to send, Shift+Enter for new line
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm text-muted-foreground whitespace-nowrap">Continue for</span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setContinueRounds(r => Math.max(1, r - 1))}
+                          className="w-7 h-7 rounded-md bg-white/5 border border-border hover:bg-white/10 text-sm font-mono transition-colors"
+                        >−</button>
+                        <span className="w-6 text-center font-mono text-sm font-bold text-yellow-400">{continueRounds}</span>
+                        <button
+                          onClick={() => setContinueRounds(r => Math.min(10, r + 1))}
+                          className="w-7 h-7 rounded-md bg-white/5 border border-border hover:bg-white/10 text-sm font-mono transition-colors"
+                        >+</button>
+                      </div>
+                      <span className="text-sm text-muted-foreground">round{continueRounds !== 1 ? 's' : ''}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={handleStop}
+                        disabled={stopMutation.isPending}
+                        className="px-4 py-2 text-sm text-red-400 border border-red-800/40 rounded-lg hover:bg-red-900/20 transition-colors disabled:opacity-50"
+                      >
+                        Stop
+                      </button>
+                      <button
+                        onClick={handleContinue}
+                        disabled={continueMutation.isPending}
+                        className="flex items-center gap-2 px-5 py-2 bg-yellow-600 hover:bg-yellow-500 text-black text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 shadow-lg shadow-yellow-900/30"
+                      >
+                        {continueMutation.isPending
+                          ? 'Starting...'
+                          : <><ChevronRight className="w-4 h-4" /> Continue</>
+                        }
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            ) : (
+              <div className="flex-shrink-0 p-4 bg-card/80 backdrop-blur border-t border-border/50 z-10 w-full">
+                <div className="max-w-4xl mx-auto relative">
+                  <form onSubmit={handleSend} className="relative flex items-end gap-2">
+                    <textarea
+                      value={inputMsg}
+                      onChange={(e) => setInputMsg(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSend(e);
+                        }
+                      }}
+                      placeholder="Send a message to guide the discussion..."
+                      className="w-full bg-black/30 border border-border rounded-xl pl-4 pr-14 py-4 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none resize-none max-h-32 min-h-[56px] scrollbar-thin transition-all"
+                      rows={1}
+                    />
+                    <button 
+                      type="submit"
+                      disabled={!inputMsg.trim() || addMsgMutation.isPending}
+                      className="absolute right-2 bottom-2 p-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  </form>
+                  <div className="text-center mt-2 text-[10px] font-mono text-muted-foreground uppercase">
+                    Press Enter to send, Shift+Enter for new line
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* RIGHT PANE: File Explorer */}
