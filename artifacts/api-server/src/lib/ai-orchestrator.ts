@@ -9,6 +9,39 @@ interface Message {
   content: string;
 }
 
+interface HistoryEntry {
+  role: "user" | "assistant";
+  content: string;
+  agentId?: string;
+}
+
+/**
+ * Build a per-agent message list where:
+ *  - The initial task prompt is "user"
+ *  - Replies from THIS agent are "assistant"
+ *  - Replies from EVERY OTHER agent are "user" (they're external input to this agent)
+ *
+ * After mapping, consecutive same-role messages are merged so every provider
+ * (including Mistral, which strictly requires alternating roles) accepts the payload.
+ */
+function buildMessagesForAgent(history: HistoryEntry[], currentAgentId: string): Message[] {
+  const mapped: Message[] = history.map((entry) => ({
+    role: entry.agentId === currentAgentId ? "assistant" : "user",
+    content: entry.content,
+  }));
+
+  const merged: Message[] = [];
+  for (const msg of mapped) {
+    const last = merged[merged.length - 1];
+    if (last && last.role === msg.role) {
+      last.content += "\n\n" + msg.content;
+    } else {
+      merged.push({ ...msg });
+    }
+  }
+  return merged;
+}
+
 function detectLanguage(path: string): string {
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
   const map: Record<string, string> = {
@@ -211,13 +244,14 @@ export async function runSession(
     .where(eq(messagesTable.sessionId, sessionId))
     .orderBy(asc(messagesTable.createdAt));
 
-  const conversationHistory: Message[] = [
+  const conversationHistory: HistoryEntry[] = [
     { role: "user", content: `TASK/DISCUSSION: ${prompt}` },
     ...existingMessages
       .filter((m) => m.agentId !== "user" && m.role !== "system")
       .map((m) => ({
-        role: "assistant" as const,
+        role: "user" as const,
         content: `[${m.agentName} - ${m.agentRole}]: ${m.content}`,
+        agentId: m.agentId,
       })),
   ];
 
@@ -260,12 +294,14 @@ ${fileContext}
 - Announce decisions, blockers, or questions clearly
 - Reference specific team members by name when relevant`;
 
+      const messagesForAgent = buildMessagesForAgent(conversationHistory, agent.id);
+
       try {
         const rawResponse = await callAgent(
           agent.provider,
           agent.apiKey!,
           agent.model,
-          conversationHistory,
+          messagesForAgent,
           systemPrompt
         );
 
@@ -339,12 +375,11 @@ ${fileContext}
           });
         }
 
-        const allMessages = conversationHistory.concat({
-          role: "assistant",
+        conversationHistory.push({
+          role: "user",
           content: `[${agent.name} - ${agent.role}]: ${rawResponse}`,
+          agentId: agent.id,
         });
-        conversationHistory.length = 0;
-        conversationHistory.push(...allMessages);
 
         const currentCount = await db
           .select()
